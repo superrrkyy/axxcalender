@@ -219,6 +219,29 @@
             </section>
           </aside>
         </section>
+        <section class="upcoming-section panel" aria-labelledby="upcoming-title">
+          <div class="upcoming-heading">
+            <div>
+              <div class="eyebrow">LANGKAH KECIL, HARI YANG BERARTI</div>
+              <h2 id="upcoming-title">Agenda mendatang</h2>
+              <p>Temukan kembali rencana yang ingin kamu jalani.</p>
+            </div>
+            <span id="upcoming-count" aria-live="polite">0 agenda mendatang</span>
+          </div>
+          <div class="upcoming-toolbar">
+            <label class="sr-only" for="agenda-search">Cari agenda mendatang</label>
+            <input
+              id="agenda-search"
+              type="search"
+              placeholder="Cari judul atau catatan…"
+              autocomplete="off"
+            />
+          </div>
+          <ul id="upcoming-list" class="upcoming-list" aria-label="Daftar agenda mendatang"></ul>
+          <button id="upcoming-add" class="text-button">
+            <i data-lucide="plus"></i>Tambah agenda mendatang<i data-lucide="arrow-up-right"></i>
+          </button>
+        </section>
         <section id="themes" class="themes-section">
           <div class="themes-heading">
             <div>
