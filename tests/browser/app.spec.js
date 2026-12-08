@@ -269,7 +269,7 @@ test('agenda is saved locally, user content is escaped, export and deletion work
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Tambah agenda', exact: true }).click();
+  await page.locator('#add-agenda').click();
   await page.locator('#agenda-title').fill('Waktu untuk diri sendiri');
   await page.locator('#agenda-note').fill('<script>window.injected = true</script>');
   await page.getByRole('button', { name: 'Simpan agenda' }).click();
