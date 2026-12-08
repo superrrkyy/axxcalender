@@ -41,5 +41,13 @@ test('app works under the /axxcalender/ subpath with a correctly scoped service 
   expect(manifest.href).toBe('http://localhost:4174/axxcalender/manifest.webmanifest');
   expect(manifest.ok).toBe(true);
   expect(manifest.body.start_url.startsWith('/')).toBe(false);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://superrrkyy.github.io/axxcalender/',
+  );
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    'https://superrrkyy.github.io/axxcalender/icon-512.png',
+  );
   expect(errors).toEqual([]);
 });

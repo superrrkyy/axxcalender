@@ -36,6 +36,11 @@ test('service worker resolves precache and fallbacks against its scope', () => {
   assert.equal(sw.includes("'/index.html'"), false);
 });
 
+test('service worker activation only deletes outdated axxcalender caches', () => {
+  const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /key\.startsWith\('axxcalender-'\) && key !== CACHE/);
+});
+
 test('precache generator emits relative paths and fails loudly on pattern drift', () => {
   const script = readFileSync(new URL('../scripts/precache.mjs', import.meta.url), 'utf8');
   assert.match(script, /'\.\/',/);

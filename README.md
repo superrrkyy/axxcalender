@@ -33,7 +33,7 @@ _Website kalender personal berbahasa Indonesia — editorial premium, jam real-t
 - **Hari libur nasional lengkap 2026 & 2027** — 17 hari (2026) dan 18 hari (2027, termasuk Idulfitri 10–11 Maret dan Isra Mikraj yang jatuh dua kali) sesuai SKB 3 Menteri; tahun lain hanya 5 tanggal tetap + disclaimer _“Bukan daftar lengkap”_ — data di `src/calendar.js`
 - **Empat tema editorial**: Sage Studio · Golden Hour · Lavender Haze · Ocean Breeze + mode Terang / Gelap / Sistem (persist `localStorage`)
 - **Jam real-time per detik** — toggle 12/24 jam, zona **WIB / WITA / WIT / Otomatis** (`Intl.DateTimeFormat` + `hourCycle`), sinkron saat tab kembali visible
-- **Agenda pribadi** — tanggal + waktu opsional + catatan, validasi, escape HTML (anti-XSS), hapus, dan **ekspor `.ics`** dengan folding 75-byte RFC 5545
+- **Agenda pribadi** — tanggal + waktu opsional + catatan, validasi, escape HTML (anti-XSS), hapus, dan **ekspor `.ics`** dengan folding 75-byte RFC 5545. Data agenda hanya tersimpan di browser ini; tidak ada sinkronisasi atau impor. Ekspor `.ics` dapat disimpan di kalender lain, tetapi tidak bisa diimpor kembali ke axxcalender.
 - **Loading ular 🐍🍎** — SVG murni dengan CSS keyframes (`snake-look` · `tail-wiggle` · `apple-eat` · `tongue`)
 - **Tester notifikasi HP sungguhan** — `ServiceWorkerRegistration.showNotification` (bukan toast palsu), dengan `requestPermission` di dalam gesture, panduan **HTTPS** & **iOS Add to Home Screen**
 - **PWA** — `manifest.webmanifest` relatif + ikon PNG 192/512 + service worker precache hash berbasis scope (`dist/sw.js` 13 resources) + offline ready — berfungsi sama baik di root domain maupun subpath GitHub Pages `/axxcalender/`
@@ -53,7 +53,7 @@ _Website kalender personal berbahasa Indonesia — editorial premium, jam real-t
 
 > **Satu kali aktivasi:** repo → _Settings → Pages → Build and deployment → Source: GitHub Actions_ (langkah `actions/configure-pages` di workflow akan gagal dengan pesan jelas jika langkah ini belum dilakukan — opsi `enablement` sengaja tidak dipakai karena memerlukan PAT/GitHub App, bukan `GITHUB_TOKEN`). Setelah itu tunggu 1–2 menit setelah _Actions → Deploy_ hijau. Untuk domain root/custom, website disajikan di `/` tanpa perubahan `base`. Untuk project pages `/axxcalender/` default, `vite.config.js` sudah siap dengan `base` otomatis dan semua path runtime/PWA sadar-base.
 
-**Alternatif hosting statis:** Vercel / Netlify / Cloudflare Pages — Build: `npm run build` → Output: `dist` (host di root `/`)
+**Alternatif hosting statis:** Vercel / Netlify / Cloudflare Pages — Build: `npm run build` → Output: `dist` (host di root `/`). Untuk mengaktifkan canonical dan metadata sosial, set environment variable `VITE_SITE_URL` ke URL publik tanpa garis miring di akhir (contoh `https://kalender.example.com`). Jika tidak diset, metadata URL tersebut sengaja tidak diterbitkan agar tidak menunjuk ke host yang keliru.
 
 ## 🧭 Jalankan lokal
 
