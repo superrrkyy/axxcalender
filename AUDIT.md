@@ -4,7 +4,7 @@
 
 ## Ringkasan
 
-Aplikasi kalender statis dengan fitur kalender, agenda lokal, daftar agenda mendatang dan pencarian, ekspor ICS, cadangan/pemulihan JSON, tema, dan PWA. Build untuk root dan GitHub Pages subpath berhasil. Perbaikan audit terbaru telah memperbarui dependensi rentan, membatasi pembersihan cache service worker, dan mengonfigurasi metadata sesuai target hosting.
+Aplikasi kalender statis dengan fitur kalender, agenda lokal, daftar agenda mendatang dan pencarian, profil/login Supabase opsional, ekspor ICS, cadangan/pemulihan JSON, tema, dan PWA. Agenda tetap lokal; profil dan avatar dapat tersimpan online setelah Supabase dikonfigurasi. Build untuk root dan GitHub Pages subpath berhasil. Perbaikan audit terbaru telah memperbarui dependensi rentan, membatasi pembersihan cache service worker, dan mengonfigurasi metadata sesuai target hosting.
 
 ### Status pemeriksaan
 
@@ -16,7 +16,7 @@ Aplikasi kalender statis dengan fitur kalender, agenda lokal, daftar agenda mend
 | Unit test                              | 20/20 lulus                                                                               |
 | Build root (`npm run build`)           | Lulus                                                                                     |
 | Build Pages (`npm run build:pages`)    | Lulus                                                                                     |
-| Browser tests (`npm run test:e2e`)     | 24 test terdaftar; belum dapat dijalankan lokal karena executable Chromium tidak tersedia |
+| Browser tests (`npm run test:e2e`)     | 25 test terdaftar; belum dapat dijalankan lokal karena executable Chromium tidak tersedia |
 
 ## Perbaikan yang dilakukan
 
@@ -26,6 +26,7 @@ Aplikasi kalender statis dengan fitur kalender, agenda lokal, daftar agenda mend
 4. **Metadata deployment dibuat konfigurabel.** Build GitHub Pages menghasilkan canonical dan social image ke alamat Pages. Hosting lain dapat mengatur `VITE_SITE_URL`; jika kosong, URL canonical/social dihilangkan alih-alih menunjuk ke host yang salah.
 5. **Cadangan dan pemulihan agenda ditambahkan.** Cadangan JSON berversi dapat digabung (ID yang sama dilewati) atau mengganti agenda lokal. File dibatasi 5 MB, dan format/versi/tanggal/waktu/jumlah agenda divalidasi sebelum diproses.
 6. **Daftar agenda mendatang dan pencarian ditambahkan.** Agenda yang lewat tidak ditampilkan, agenda disusun menurut tanggal/waktu, pencarian mencakup judul/catatan, dan memilih item menavigasi ke tanggalnya.
+7. **Login dan profil Supabase opsional ditambahkan.** Email/password, reset kata sandi, nama tampilan, avatar pilihan, serta upload foto privat didukung. Agenda tetap lokal. Migration memasang RLS untuk tabel profil dan folder avatar per pengguna; runtime login baru aktif saat URL proyek dan public key disediakan.
 
 ## Hal yang masih perlu dipertimbangkan
 
