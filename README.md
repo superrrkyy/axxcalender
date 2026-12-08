@@ -11,7 +11,7 @@ _Website kalender personal berbahasa Indonesia — editorial premium, jam real-t
 <p>
   <a href="https://superrrkyy.github.io/axxcalender/"><img alt="Website" src="https://img.shields.io/badge/Website-axxcalender-48694f?style=for-the-badge&logo=safari&logoColor=white"></a>
   <a href="#-fitur"><img alt="PWA ready" src="https://img.shields.io/badge/PWA-ready-8b9189?style=flat-square"></a>
-  <a href="#-pengujian"><img alt="Tests" src="https://img.shields.io/badge/tests-16%20unit%20%7C%2018%20browser-78936a?style=flat-square"></a>
+  <a href="#-pengujian"><img alt="Tests" src="https://img.shields.io/badge/tests-17%20unit%20%7C%2018%20browser-78936a?style=flat-square"></a>
   <img alt="Vite" src="https://img.shields.io/badge/Vite-8.x-646cff?style=flat-square&logo=vite&logoColor=white">
 </p>
 
@@ -51,13 +51,15 @@ _Website kalender personal berbahasa Indonesia — editorial premium, jam real-t
 
 **Live:** **https://superrrkyy.github.io/axxcalender/**
 
-> **Satu kali aktivasi:** repo → _Settings → Pages → Build and deployment → Source: GitHub Actions_ (langkah `actions/configure-pages` di workflow akan gagal dengan pesan jelas jika langkah ini belum dilakukan — opsi `enablement` sengaja tidak dipakai karena memerlukan PAT/GitHub App, bukan `GITHUB_TOKEN`). Setelah itu tunggu 1–2 menit setelah _Actions → Deploy_ hijau. Untuk domain root/custom, website disajikan di `/` tanpa perubahan `base`. Untuk project pages `/axxcalender/` default, `vite.config.js` sudah siap dengan `base` otomatis dan semua path runtime/PWA sadar-base.
+> **Satu kali aktivasi:** repo → _Settings → Pages → Build and deployment → Source: GitHub Actions_ (langkah `actions/configure-pages` di workflow akan gagal dengan pesan jelas jika langkah ini belum dilakukan — opsi `enablement` sengaja tidak dipakai karena memerlukan PAT/GitHub App, bukan `GITHUB_TOKEN`). Setelah itu tunggu 1–2 menit setelah _Actions → Deploy_ hijau.
+>
+> **GitHub Pages project site** bawaan berjalan di `/axxcalender/`; workflow `pages.yml` mengatur `GITHUB_PAGES=true` agar `base` otomatis sesuai. Untuk hosting root seperti Vercel/Netlify/Cloudflare Pages, gunakan build biasa (`npm run build`) dengan `base: '/'`. Jika menggunakan **custom domain root melalui GitHub Pages**, `VITE_SITE_URL` saja tidak cukup: workflow Pages juga harus diubah agar membangun dengan `base: '/'` (jangan set `GITHUB_PAGES=true`). Path runtime dan PWA sudah sadar-base.
 
 **Alternatif hosting statis:** Vercel / Netlify / Cloudflare Pages — Build: `npm run build` → Output: `dist` (host di root `/`). Untuk mengaktifkan canonical dan metadata sosial, set environment variable `VITE_SITE_URL` ke URL publik tanpa garis miring di akhir (contoh `https://kalender.example.com`). Jika tidak diset, metadata URL tersebut sengaja tidak diterbitkan agar tidak menunjuk ke host yang keliru.
 
 ## 🧭 Jalankan lokal
 
-Node.js 22 disarankan. Server bind `0.0.0.0` dan `allowedHosts: ['.e2b.app']` untuk preview Arena.
+Node.js **22 atau lebih baru diwajibkan** (`package.json` menetapkan `engines: ">=22"`). Server bind `0.0.0.0` dan `allowedHosts: ['.e2b.app']` untuk preview Arena.
 
 ```bash
 npm ci
@@ -66,7 +68,7 @@ npm run dev      # http://localhost:5173
 
 ```bash
 npm run lint     # ESLint
-npm test         # 16 unit test — kalender, ICS & regresi path PWA
+npm test         # 17 unit test — kalender, ICS & regresi path PWA
 npm run build    # Vite build + precache PWA → dist/
 npm run preview  # preview build http://localhost:4173
 ```
@@ -102,7 +104,7 @@ src/calendar.js         tanggal, hari libur, progres tahun, ekspor ICS
 src/style.css           tema, layout responsif, motion graphics & snake loader
 public/                 ikon, manifest, service worker
 scripts/precache.mjs    precache aset hash untuk dist/sw.js
-tests/                  16 unit + 18 browser (Playwright)
+tests/                  17 unit + 18 browser (Playwright)
 .github/assets/header.svg  header animasi README (sinkron dengan loader website)
 .github/workflows/ci.yml   CI: unit + build + browser
 ```
