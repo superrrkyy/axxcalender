@@ -11,6 +11,9 @@ import {
   isValidTime,
   yearProgress,
   makeICS,
+  AGENDA_BACKUP_FORMAT,
+  createAgendaBackup,
+  parseAgendaBackup,
 } from '../src/calendar.js';
 
 test('date keys parse in local time without UTC day shifts', () => {
@@ -69,6 +72,48 @@ test('date and time validation reject impossible values', () => {
   assert.equal(isValidTime('24:00'), false);
   assert.equal(isValidTime('99:99'), false);
   assert.equal(isValidTime('9:30'), false);
+});
+test('agenda backup is versioned and round-trips event data', () => {
+  const events = [
+    {
+      id: 'event-1',
+      title: 'Kopi & 🌿',
+      date: '2026-12-09',
+      time: '09:30',
+      note: 'Catatan pribadi',
+    },
+  ];
+  const backup = createAgendaBackup(events, new Date('2026-12-08T00:00:00.000Z'));
+  assert.equal(backup.format, AGENDA_BACKUP_FORMAT);
+  assert.equal(backup.version, 1);
+  assert.equal(backup.exportedAt, '2026-12-08T00:00:00.000Z');
+  assert.deepEqual(parseAgendaBackup(JSON.stringify(backup)), events);
+});
+test('agenda backup parser rejects malformed, unsupported, and invalid or duplicate events', () => {
+  const validBackup = {
+    format: AGENDA_BACKUP_FORMAT,
+    version: 1,
+    events: [{ id: 'event-1', title: 'Rencana', date: '2026-12-09', time: '09:30', note: '' }],
+  };
+  assert.throws(() => parseAgendaBackup('{broken'), /JSON/);
+  assert.throws(() => parseAgendaBackup({ ...validBackup, format: 'other' }), /bukan cadangan/);
+  assert.throws(() => parseAgendaBackup({ ...validBackup, version: 2 }), /belum didukung/);
+  assert.throws(
+    () =>
+      parseAgendaBackup({
+        ...validBackup,
+        events: [{ ...validBackup.events[0], date: '2026-02-31' }],
+      }),
+    /data yang tidak valid/,
+  );
+  assert.throws(
+    () =>
+      parseAgendaBackup({
+        ...validBackup,
+        events: [validBackup.events[0], validBackup.events[0]],
+      }),
+    /ID agenda ganda/,
+  );
 });
 test('year progress is 0% at January start and stays in range', () => {
   assert.equal(yearProgress(new Date(2026, 0, 1)).percent, 0);

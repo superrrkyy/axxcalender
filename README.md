@@ -11,7 +11,7 @@ _Website kalender personal berbahasa Indonesia — editorial premium, jam real-t
 <p>
   <a href="https://superrrkyy.github.io/axxcalender/"><img alt="Website" src="https://img.shields.io/badge/Website-axxcalender-48694f?style=for-the-badge&logo=safari&logoColor=white"></a>
   <a href="#-fitur"><img alt="PWA ready" src="https://img.shields.io/badge/PWA-ready-8b9189?style=flat-square"></a>
-  <a href="#-pengujian"><img alt="Tests" src="https://img.shields.io/badge/tests-17%20unit%20%7C%2018%20browser-78936a?style=flat-square"></a>
+  <a href="#-pengujian"><img alt="Tests" src="https://img.shields.io/badge/tests-19%20unit%20%7C%2022%20browser-78936a?style=flat-square"></a>
   <img alt="Vite" src="https://img.shields.io/badge/Vite-8.x-646cff?style=flat-square&logo=vite&logoColor=white">
 </p>
 
@@ -33,7 +33,7 @@ _Website kalender personal berbahasa Indonesia — editorial premium, jam real-t
 - **Hari libur nasional lengkap 2026 & 2027** — 17 hari (2026) dan 18 hari (2027, termasuk Idulfitri 10–11 Maret dan Isra Mikraj yang jatuh dua kali) sesuai SKB 3 Menteri; tahun lain hanya 5 tanggal tetap + disclaimer _“Bukan daftar lengkap”_ — data di `src/calendar.js`
 - **Empat tema editorial**: Sage Studio · Golden Hour · Lavender Haze · Ocean Breeze + mode Terang / Gelap / Sistem (persist `localStorage`)
 - **Jam real-time per detik** — toggle 12/24 jam, zona **WIB / WITA / WIT / Otomatis** (`Intl.DateTimeFormat` + `hourCycle`), sinkron saat tab kembali visible
-- **Agenda pribadi** — tanggal + waktu opsional + catatan, validasi, escape HTML (anti-XSS), hapus, dan **ekspor `.ics`** dengan folding 75-byte RFC 5545. Data agenda hanya tersimpan di browser ini; tidak ada sinkronisasi atau impor. Ekspor `.ics` dapat disimpan di kalender lain, tetapi tidak bisa diimpor kembali ke axxcalender.
+- **Agenda pribadi** — tanggal + waktu opsional + catatan, validasi, escape HTML (anti-XSS), hapus, **ekspor `.ics`**, serta **cadangan/pemulihan JSON**. Pemulihan bisa menggabungkan agenda atau mengganti semua agenda lokal; ID duplikat dilewati saat penggabungan. Data tetap lokal—tidak ada sinkronisasi—dan file cadangan berisi catatan pribadi, jadi simpan dengan aman. Ekspor `.ics` tetap untuk kalender eksternal dan tidak bisa dipulihkan ke axxcalender.
 - **Loading ular 🐍🍎** — SVG murni dengan CSS keyframes (`snake-look` · `tail-wiggle` · `apple-eat` · `tongue`)
 - **Tester notifikasi HP sungguhan** — `ServiceWorkerRegistration.showNotification` (bukan toast palsu), dengan `requestPermission` di dalam gesture, panduan **HTTPS** & **iOS Add to Home Screen**
 - **PWA** — `manifest.webmanifest` relatif + ikon PNG 192/512 + service worker precache hash berbasis scope (`dist/sw.js` 13 resources) + offline ready — berfungsi sama baik di root domain maupun subpath GitHub Pages `/axxcalender/`
@@ -68,12 +68,12 @@ npm run dev      # http://localhost:5173
 
 ```bash
 npm run lint     # ESLint
-npm test         # 17 unit test — kalender, ICS & regresi path PWA
+npm test         # 19 unit test — kalender, ICS, backup agenda & path PWA
 npm run build    # Vite build + precache PWA → dist/
 npm run preview  # preview build http://localhost:4173
 ```
 
-Browser test (18 test — termasuk mode subpath GitHub Pages & offline sungguhan, 6 breakpoint responsif). `npm run test:e2e` otomatis melakukan build terlebih dahulu:
+Browser test (22 test — termasuk backup agenda, mode subpath GitHub Pages & offline sungguhan, 6 breakpoint responsif). `npm run test:e2e` otomatis melakukan build terlebih dahulu:
 
 ```bash
 npx playwright install --with-deps chromium
@@ -104,7 +104,7 @@ src/calendar.js         tanggal, hari libur, progres tahun, ekspor ICS
 src/style.css           tema, layout responsif, motion graphics & snake loader
 public/                 ikon, manifest, service worker
 scripts/precache.mjs    precache aset hash untuk dist/sw.js
-tests/                  17 unit + 18 browser (Playwright)
+tests/                  19 unit + 22 browser (Playwright)
 .github/assets/header.svg  header animasi README (sinkron dengan loader website)
 .github/workflows/ci.yml   CI: unit + build + browser
 ```
@@ -120,8 +120,8 @@ tests/                  17 unit + 18 browser (Playwright)
 
 ## ✅ Pengujian
 
-- **Unit:** tanggal lokal (non-UTC), layout Oktober 2026, Februari kabisat, 17 libur 2026 & 18 libur 2027 vs 5 libur tetap, validasi tanggal/waktu mustahil, progress tahun, ICS escaping, DTEND & folding, regresi path PWA sadar-base
-- **Browser:** navigasi & clock tanpa error, panah keyboard + roving tabindex, batas 1900/2100, tema persist + ESC + mode Sistem, zona waktu & format 12 jam, agenda XSS-safe + persist + export + hapus, modal libur 2026/2027/ parsial, notifikasi sungguhan (tanpa injeksi hasil), responsif 320/375/390/768/1024/1440, offline sungguhan, dan mode subpath `/axxcalender/` (scope SW + precache)
+- **Unit:** tanggal lokal (non-UTC), layout Oktober 2026, Februari kabisat, 17 libur 2026 & 18 libur 2027 vs 5 libur tetap, validasi tanggal/waktu mustahil, progres tahun, backup JSON versioned + validasi impor/duplikat, ICS escaping, DTEND & folding, regresi path PWA sadar-base
+- **Browser:** navigasi & clock tanpa error, panah keyboard + roving tabindex, batas 1900/2100, tema persist + ESC + mode Sistem, zona waktu & format 12 jam, agenda XSS-safe + persist + ekspor ICS, ekspor backup JSON, pemulihan gabung dengan deduplikasi, ganti agenda, penolakan file rusak, modal libur 2026/2027/ parsial, notifikasi sungguhan (tanpa injeksi hasil), responsif 320/375/390/768/1024/1440, offline sungguhan, dan mode subpath `/axxcalender/` (scope SW + precache)
 
 ## 📦 Deploy
 

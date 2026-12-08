@@ -315,6 +315,24 @@
           <p class="setting-note" id="install-note">
             Agenda dan preferensi disimpan hanya di browser ini. Tidak perlu akun.
           </p>
+          <button id="backup-export" class="secondary-button">
+            <i data-lucide="download"></i>Cadangkan agenda (.json)
+          </button>
+          <button id="backup-import-trigger" class="secondary-button">
+            <i data-lucide="arrow-right"></i>Pulihkan dari cadangan (.json)
+          </button>
+          <input
+            id="backup-file"
+            class="visually-hidden"
+            type="file"
+            accept=".json,application/json"
+            tabindex="-1"
+            aria-hidden="true"
+          />
+          <p class="setting-note">
+            File cadangan memuat judul, tanggal, waktu, dan catatan agenda. Simpan file dengan aman.
+            Pemulihan dapat menggabungkan atau mengganti agenda saat ini.
+          </p>
           <button id="export-agenda" class="text-button">
             Ekspor agenda (.ics)<i data-lucide="arrow-up-right"></i>
           </button>
@@ -322,6 +340,28 @@
       </div>
       <div class="drawer-footer">Waktumu. Ritmemu. axxcalender.</div>
     </aside>
+    <dialog id="backup-dialog" aria-labelledby="backup-dialog-title">
+      <div class="dialog-header">
+        <div>
+          <div class="eyebrow">AGENDA DI PERANGKAT INI</div>
+          <h2 id="backup-dialog-title">Pulihkan agenda</h2>
+        </div>
+        <button type="button" class="icon-button" data-close-dialog aria-label="Batalkan pemulihan">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <p id="backup-summary"></p>
+      <p class="setting-note">
+        Gabungkan akan mempertahankan agenda saat ini dan melewati ID yang sudah ada. Mengganti akan
+        menghapus agenda saat ini dan memakai isi file cadangan.
+      </p>
+      <button id="backup-merge" class="primary-button" type="button">
+        <i data-lucide="plus"></i>Gabungkan agenda
+      </button>
+      <button id="backup-replace" class="secondary-button" type="button">
+        <i data-lucide="arrow-right"></i>Ganti agenda saat ini
+      </button>
+    </dialog>
     <dialog id="agenda-dialog">
       <form id="agenda-form">
         <div class="dialog-header">
