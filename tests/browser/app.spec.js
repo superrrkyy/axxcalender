@@ -29,6 +29,24 @@ test('calendar, real-time clock, and month navigation work without runtime error
   expect(errors).toEqual([]);
 });
 
+test('account dialog explains setup or offers sign-in, without blocking the local calendar', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.locator('#account-open').click();
+  await expect(page.locator('#account-dialog')).toBeVisible();
+  if (await page.locator('#account-config-required').isVisible()) {
+    await expect(page.locator('#account-config-required')).toContainText(
+      'Login belum dikonfigurasi',
+    );
+  } else {
+    await expect(page.locator('#account-auth-view')).toBeVisible();
+    await expect(page.locator('#account-email')).toBeVisible();
+  }
+  await page.locator('#account-dialog [data-close-dialog]').click();
+  await expect(page.locator('#calendar-grid')).toBeVisible();
+});
+
 test('arrow keys move the selected day and the grid uses a single roving tab stop', async ({
   page,
 }) => {

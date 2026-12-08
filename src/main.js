@@ -48,6 +48,7 @@ import {
   parseAgendaBackup,
   upcomingEventsForDate,
 } from './calendar.js';
+import { authConfigured, supabase } from './account.js';
 
 const BASE_URL = import.meta.env.BASE_URL;
 const $ = (selector) => document.querySelector(selector);
@@ -198,6 +199,13 @@ let activeMonth = new Date(initialToday.getFullYear(), initialToday.getMonth(), 
 let selectedDate = dateKey(initialToday);
 let currentDay = dateKey(initialToday);
 let lastUpcomingMinuteStamp = '';
+let accountUser = null;
+let accountProfile = null;
+let accountAvatarUrl = '';
+let authMode = 'signin';
+let passwordRecovery = false;
+let profileLoadSequence = 0;
+let draftAvatarPreset = 'leaf';
 let holidayYear = activeMonth.getFullYear();
 let toastTimer;
 let pendingInstall = null;
@@ -453,6 +461,351 @@ function renderThemes() {
     .join('');
   refreshIcons();
 }
+const avatarPresets = {
+  leaf: '🌿',
+  sun: '☀️',
+  moon: '🌙',
+  flower: '🌼',
+  coffee: '☕',
+};
+function setAvatarElement(element, preset, imageUrl = '') {
+  element.replaceChildren();
+  if (imageUrl) {
+    const image = document.createElement('img');
+    image.src = imageUrl;
+    image.alt = '';
+    element.append(image);
+  } else {
+    element.textContent = avatarPresets[preset] || avatarPresets.leaf;
+  }
+}
+function updateAccountHeader() {
+  const avatar = $('#account-avatar');
+  const label = accountUser
+    ? accountProfile?.display_name || accountUser.email?.split('@')[0] || 'Profil'
+    : 'Masuk';
+  setAvatarElement(avatar, accountProfile?.avatar_preset, accountAvatarUrl);
+  $('#account-label').textContent = label;
+  $('#account-open').setAttribute(
+    'aria-label',
+    accountUser ? `Buka profil ${label}` : 'Masuk ke akun axxcalender',
+  );
+}
+function setAccountStatus(message, isError = false) {
+  const status = $('#account-status');
+  status.textContent = message;
+  status.classList.toggle('is-error', isError);
+}
+function setAuthMode(mode) {
+  authMode = mode;
+  const labels = {
+    signin: 'Masuk',
+    signup: 'Buat akun',
+    recovery: 'Simpan kata sandi baru',
+  };
+  $('#account-name-row').hidden = mode !== 'signup';
+  $('#account-reset-password').hidden = mode !== 'signin';
+  $('#account-password-label').textContent = mode === 'recovery' ? 'Kata sandi baru' : 'Kata sandi';
+  $('#account-password').autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
+  $('#account-password').minLength = mode === 'recovery' || mode === 'signup' ? 8 : 1;
+  $('#account-submit').textContent = labels[mode];
+  document.querySelectorAll('[data-auth-mode]').forEach((button) => {
+    const active = button.dataset.authMode === mode;
+    button.hidden = mode === 'recovery';
+    button.setAttribute('aria-pressed', active);
+  });
+  $('#account-mode-switch').hidden = mode === 'recovery';
+  if (mode !== 'recovery') $('#account-password').value = '';
+}
+function renderAccountDialog() {
+  const configured = authConfigured && Boolean(supabase);
+  $('#account-config-required').hidden = configured;
+  $('#account-auth-view').hidden = !configured || Boolean(accountUser && !passwordRecovery);
+  $('#account-profile-view').hidden = !configured || !accountUser || passwordRecovery;
+  if (configured && !passwordRecovery) setAuthMode(authMode === 'recovery' ? 'signin' : authMode);
+  if (configured && passwordRecovery) setAuthMode('recovery');
+}
+function getInitialDisplayName(user) {
+  return (
+    user.user_metadata?.display_name?.trim() ||
+    user.email?.split('@')[0] ||
+    'Teman axxcalender'
+  ).slice(0, 40);
+}
+async function getAvatarUrl(path) {
+  if (!path) return '';
+  const { data, error } = await supabase.storage.from('avatars').createSignedUrl(path, 604800);
+  if (error) throw error;
+  return data.signedUrl;
+}
+async function loadAccountProfile(user, sequence) {
+  let { data, error } = await supabase
+    .from('profiles')
+    .select('id, display_name, avatar_preset, avatar_path')
+    .eq('id', user.id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) {
+    const result = await supabase
+      .from('profiles')
+      .upsert({ id: user.id, display_name: getInitialDisplayName(user), avatar_preset: 'leaf' })
+      .select('id, display_name, avatar_preset, avatar_path')
+      .single();
+    data = result.data;
+    error = result.error;
+    if (error) throw error;
+  }
+  if (sequence !== profileLoadSequence) return;
+  accountProfile = data;
+  draftAvatarPreset = data.avatar_preset || 'leaf';
+  $('#profile-email').textContent = user.email || '';
+  $('#profile-display-name').value = data.display_name || getInitialDisplayName(user);
+  document.querySelectorAll('[data-avatar-preset]').forEach((button) => {
+    const active = !data.avatar_path && button.dataset.avatarPreset === draftAvatarPreset;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', active);
+  });
+  accountAvatarUrl = await getAvatarUrl(data.avatar_path);
+  if (sequence !== profileLoadSequence) return;
+  setAvatarElement($('#profile-avatar-preview'), draftAvatarPreset, accountAvatarUrl);
+  updateAccountHeader();
+}
+async function setAccountSession(user) {
+  const sequence = ++profileLoadSequence;
+  accountUser = user;
+  accountProfile = null;
+  accountAvatarUrl = '';
+  updateAccountHeader();
+  renderAccountDialog();
+  if (!user) return;
+  $('#profile-email').textContent = user.email || '';
+  $('#profile-display-name').value = getInitialDisplayName(user);
+  setAvatarElement($('#profile-avatar-preview'), 'leaf');
+  try {
+    await loadAccountProfile(user, sequence);
+    if (sequence === profileLoadSequence && !passwordRecovery) setAccountStatus('Profil siap.');
+  } catch (error) {
+    if (sequence === profileLoadSequence)
+      setAccountStatus(
+        error instanceof Error
+          ? `Profil belum dapat dimuat: ${error.message}`
+          : 'Profil belum dapat dimuat. Periksa konfigurasi database.',
+        true,
+      );
+  }
+}
+function initializeAccount() {
+  updateAccountHeader();
+  renderAccountDialog();
+  if (!authConfigured || !supabase) return;
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      passwordRecovery = true;
+      setAuthMode('recovery');
+      if (!$('#account-dialog').open) $('#account-dialog').showModal();
+      setAccountStatus('Buat kata sandi baru untuk menyelesaikan pemulihan akun.');
+    } else if (event === 'SIGNED_OUT') {
+      passwordRecovery = false;
+    }
+    queueMicrotask(() => void setAccountSession(session?.user || null));
+  });
+  supabase.auth
+    .getSession()
+    .then(({ data, error }) => {
+      if (error) throw error;
+      return setAccountSession(data.session?.user || null);
+    })
+    .catch((error) => {
+      setAccountStatus('Status akun belum dapat diperiksa. Periksa koneksi internet.', true);
+      console.warn('Account session:', error);
+    });
+}
+async function submitAccountForm(event) {
+  event.preventDefault();
+  if (!authConfigured || !supabase) return;
+  const button = $('#account-submit');
+  const email = $('#account-email').value.trim();
+  const password = $('#account-password').value;
+  button.disabled = true;
+  setAccountStatus('');
+  try {
+    if (authMode === 'signin') {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      await setAccountSession(data.user);
+      setAccountStatus('Berhasil masuk.');
+    } else if (authMode === 'signup') {
+      const displayName = $('#account-name').value.trim();
+      if (!displayName) {
+        $('#account-name').setCustomValidity('Isi nama tampilan terlebih dahulu.');
+        $('#account-name').reportValidity();
+        return;
+      }
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { display_name: displayName },
+          emailRedirectTo: new URL(BASE_URL, location.origin).href,
+        },
+      });
+      if (error) throw error;
+      if (data.session) {
+        await setAccountSession(data.user);
+        setAccountStatus('Akun berhasil dibuat.');
+      } else {
+        setAuthMode('signin');
+        setAccountStatus('Akun dibuat. Buka tautan konfirmasi yang dikirim ke emailmu.');
+      }
+    } else {
+      const { data, error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      passwordRecovery = false;
+      setAuthMode('signin');
+      await setAccountSession(data.user);
+      setAccountStatus('Kata sandi berhasil diperbarui.');
+    }
+  } catch (error) {
+    setAccountStatus(
+      error instanceof Error ? error.message : 'Permintaan akun belum berhasil. Coba lagi.',
+      true,
+    );
+  } finally {
+    button.disabled = false;
+  }
+}
+async function sendPasswordReset() {
+  if (!authConfigured || !supabase) return;
+  const emailInput = $('#account-email');
+  if (!emailInput.value.trim() || !emailInput.checkValidity()) {
+    emailInput.reportValidity();
+    return;
+  }
+  const button = $('#account-reset-password');
+  button.disabled = true;
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(emailInput.value.trim(), {
+      redirectTo: new URL(BASE_URL, location.origin).href,
+    });
+    if (error) throw error;
+    setAccountStatus('Tautan pemulihan dikirim jika email tersebut terdaftar.');
+  } catch (error) {
+    setAccountStatus(
+      error instanceof Error ? error.message : 'Tautan pemulihan belum dapat dikirim.',
+      true,
+    );
+  } finally {
+    button.disabled = false;
+  }
+}
+async function saveAccountProfile(event) {
+  event.preventDefault();
+  if (!accountUser || !supabase) return;
+  const nameInput = $('#profile-display-name');
+  const displayName = nameInput.value.trim();
+  if (!displayName) {
+    nameInput.setCustomValidity('Isi nama tampilan terlebih dahulu.');
+    nameInput.reportValidity();
+    return;
+  }
+  const button = $('#profile-save');
+  button.disabled = true;
+  setAccountStatus('Menyimpan profil…');
+  const previousAvatarPath = accountProfile?.avatar_path || null;
+  const avatarPath = document.querySelector('[data-avatar-preset].active')
+    ? null
+    : accountProfile?.avatar_path || null;
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({
+        display_name: displayName,
+        avatar_preset: draftAvatarPreset,
+        avatar_path: avatarPath,
+      })
+      .eq('id', accountUser.id)
+      .select('id, display_name, avatar_preset, avatar_path')
+      .single();
+    if (error) throw error;
+    accountProfile = data;
+    if (previousAvatarPath && previousAvatarPath !== data.avatar_path) {
+      await supabase.storage.from('avatars').remove([previousAvatarPath]);
+      accountAvatarUrl = '';
+    }
+    accountAvatarUrl = await getAvatarUrl(data.avatar_path);
+    setAvatarElement($('#profile-avatar-preview'), data.avatar_preset, accountAvatarUrl);
+    updateAccountHeader();
+    setAccountStatus('Profil berhasil disimpan.');
+  } catch (error) {
+    setAccountStatus(
+      error instanceof Error ? error.message : 'Profil belum dapat disimpan. Coba lagi.',
+      true,
+    );
+  } finally {
+    button.disabled = false;
+  }
+}
+async function uploadAccountPhoto(event) {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file || !accountUser || !supabase) return;
+  const supportedTypes = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+  };
+  if (!Object.hasOwn(supportedTypes, file.type)) {
+    setAccountStatus('Pilih foto JPG, PNG, atau WebP.', true);
+    return;
+  }
+  if (file.size > 3 * 1024 * 1024) {
+    setAccountStatus('Ukuran foto maksimal 3 MB.', true);
+    return;
+  }
+  const button = $('#profile-save');
+  button.disabled = true;
+  setAccountStatus('Mengunggah foto profil…');
+  const oldPath = accountProfile?.avatar_path || null;
+  const newPath = `${accountUser.id}/avatar.${supportedTypes[file.type]}`;
+  let uploaded = false;
+  let profileUpdated = false;
+  try {
+    const { error: uploadError } = await supabase.storage.from('avatars').upload(newPath, file, {
+      cacheControl: '3600',
+      contentType: file.type,
+      upsert: true,
+    });
+    if (uploadError) throw uploadError;
+    uploaded = true;
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ avatar_path: newPath })
+      .eq('id', accountUser.id)
+      .select('id, display_name, avatar_preset, avatar_path')
+      .single();
+    if (error) throw error;
+    profileUpdated = true;
+    if (oldPath && oldPath !== newPath) await supabase.storage.from('avatars').remove([oldPath]);
+    accountProfile = data;
+    document.querySelectorAll('[data-avatar-preset]').forEach((presetButton) => {
+      presetButton.classList.remove('active');
+      presetButton.setAttribute('aria-pressed', 'false');
+    });
+    accountAvatarUrl = await getAvatarUrl(newPath);
+    setAvatarElement($('#profile-avatar-preview'), data.avatar_preset, accountAvatarUrl);
+    updateAccountHeader();
+    setAccountStatus('Foto profil berhasil disimpan.');
+  } catch (error) {
+    if (uploaded && !profileUpdated && newPath !== oldPath)
+      await supabase.storage.from('avatars').remove([newPath]);
+    setAccountStatus(
+      error instanceof Error ? error.message : 'Foto belum dapat diunggah. Coba lagi.',
+      true,
+    );
+  } finally {
+    button.disabled = false;
+  }
+}
 function openAgenda() {
   $('#agenda-form').reset();
   $('#agenda-date').value = selectedDate;
@@ -686,6 +1039,58 @@ $('#upcoming-add').addEventListener('click', () => {
   if (selectedDate < dateKey(zonedToday(now))) selectDate(dateKey(zonedToday(now)));
   openAgenda();
 });
+$('#account-open').addEventListener('click', () => {
+  renderAccountDialog();
+  if (!$('#account-dialog').open) $('#account-dialog').showModal();
+  $('#account-open').setAttribute('aria-expanded', 'true');
+  if (accountUser && !accountProfile) setAccountStatus('Memuat profil…');
+});
+$('#account-dialog').addEventListener('close', () => {
+  $('#account-open').setAttribute('aria-expanded', 'false');
+});
+document.querySelectorAll('[data-auth-mode]').forEach((button) =>
+  button.addEventListener('click', () => {
+    setAuthMode(button.dataset.authMode);
+    setAccountStatus('');
+  }),
+);
+$('#account-auth-form').addEventListener('submit', submitAccountForm);
+$('#account-name').addEventListener('input', () => $('#account-name').setCustomValidity(''));
+$('#account-reset-password').addEventListener('click', sendPasswordReset);
+$('#account-signout').addEventListener('click', async () => {
+  if (!supabase) return;
+  const button = $('#account-signout');
+  button.disabled = true;
+  try {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+    passwordRecovery = false;
+    setAccountStatus('Kamu sudah keluar dari akun.');
+    await setAccountSession(null);
+  } catch (error) {
+    setAccountStatus(error instanceof Error ? error.message : 'Belum berhasil keluar.', true);
+  } finally {
+    button.disabled = false;
+  }
+});
+$('#profile-form').addEventListener('submit', saveAccountProfile);
+$('#profile-display-name').addEventListener('input', () =>
+  $('#profile-display-name').setCustomValidity(''),
+);
+document.querySelectorAll('[data-avatar-preset]').forEach((button) =>
+  button.addEventListener('click', () => {
+    draftAvatarPreset = button.dataset.avatarPreset;
+    document.querySelectorAll('[data-avatar-preset]').forEach((option) => {
+      const active = option === button;
+      option.classList.toggle('active', active);
+      option.setAttribute('aria-pressed', active);
+    });
+    setAvatarElement($('#profile-avatar-preview'), draftAvatarPreset);
+    setAccountStatus('Avatar dipilih. Simpan profil untuk menerapkan perubahan.');
+  }),
+);
+$('#profile-photo-open').addEventListener('click', () => $('#profile-photo-input').click());
+$('#profile-photo-input').addEventListener('change', uploadAccountPhoto);
 $('#test-notification').addEventListener('click', testNotification);
 $('#add-agenda').addEventListener('click', openAgenda);
 $('#cta-agenda').addEventListener('click', () => {
@@ -902,6 +1307,7 @@ const observer = new IntersectionObserver(
 observer.observe($('#calendar'));
 observer.observe($('#themes'));
 
+initializeAccount();
 applySettings();
 renderCalendar();
 updateToday();

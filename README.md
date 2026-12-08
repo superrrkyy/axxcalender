@@ -11,7 +11,7 @@ _Website kalender personal berbahasa Indonesia — editorial premium, jam real-t
 <p>
   <a href="https://superrrkyy.github.io/axxcalender/"><img alt="Website" src="https://img.shields.io/badge/Website-axxcalender-48694f?style=for-the-badge&logo=safari&logoColor=white"></a>
   <a href="#-fitur"><img alt="PWA ready" src="https://img.shields.io/badge/PWA-ready-8b9189?style=flat-square"></a>
-  <a href="#-pengujian"><img alt="Tests" src="https://img.shields.io/badge/tests-20%20unit%20%7C%2024%20browser-78936a?style=flat-square"></a>
+  <a href="#-pengujian"><img alt="Tests" src="https://img.shields.io/badge/tests-20%20unit%20%7C%2025%20browser-78936a?style=flat-square"></a>
   <img alt="Vite" src="https://img.shields.io/badge/Vite-8.x-646cff?style=flat-square&logo=vite&logoColor=white">
 </p>
 
@@ -35,6 +35,7 @@ _Website kalender personal berbahasa Indonesia — editorial premium, jam real-t
 - **Jam real-time per detik** — toggle 12/24 jam, zona **WIB / WITA / WIT / Otomatis** (`Intl.DateTimeFormat` + `hourCycle`), sinkron saat tab kembali visible
 - **Agenda pribadi** — tanggal + waktu opsional + catatan, validasi, escape HTML (anti-XSS), hapus, **ekspor `.ics`**, serta **cadangan/pemulihan JSON**. Pemulihan bisa menggabungkan agenda atau mengganti semua agenda lokal; ID duplikat dilewati saat penggabungan. Data tetap lokal—tidak ada sinkronisasi—dan file cadangan berisi catatan pribadi, jadi simpan dengan aman. Ekspor `.ics` tetap untuk kalender eksternal dan tidak bisa dipulihkan ke axxcalender.
 - **Daftar agenda mendatang + pencarian** — agenda mendatang tersusun kronologis, pencarian mencocokkan judul dan catatan (termasuk variasi aksen), dan klik agenda membuka tanggalnya di kalender.
+- **Akun & profil online (opsional)** — daftar/masuk email-kata sandi, pemulihan kata sandi, nama tampilan, pilihan avatar, dan foto profil privat melalui Supabase. Agenda tetap tersimpan lokal dan tidak ikut disinkronkan.
 - **Loading ular 🐍🍎** — SVG murni dengan CSS keyframes (`snake-look` · `tail-wiggle` · `apple-eat` · `tongue`)
 - **Tester notifikasi HP sungguhan** — `ServiceWorkerRegistration.showNotification` (bukan toast palsu), dengan `requestPermission` di dalam gesture, panduan **HTTPS** & **iOS Add to Home Screen**
 - **PWA** — `manifest.webmanifest` relatif + ikon PNG 192/512 + service worker precache hash berbasis scope (`dist/sw.js` 13 resources) + offline ready — berfungsi sama baik di root domain maupun subpath GitHub Pages `/axxcalender/`
@@ -67,6 +68,23 @@ npm ci
 npm run dev      # http://localhost:5173
 ```
 
+## 🔐 Login & profil online (Supabase)
+
+Login memerlukan proyek Supabase. Tanpa konfigurasi Supabase, kalender dan agenda lokal tetap berfungsi; dialog akun menampilkan petunjuk konfigurasi. Akun menyinkronkan profil/nama/avatar saja—**agenda dan preferensi tetap lokal pada perangkat**.
+
+1. Buat proyek Supabase dan jalankan `supabase/migrations/20261209000000_user_profiles.sql` melalui SQL Editor.
+2. Aktifkan Email provider. Pada Authentication → URL Configuration, tambahkan URL lokal `http://localhost:5173/` dan URL situs `https://superrrkyy.github.io/axxcalender/` ke daftar redirect yang diizinkan.
+3. Salin `.env.example` menjadi `.env.local`, lalu isi URL proyek dan **publishable/anon key** Supabase (jangan pernah memakai `service_role` key di browser):
+
+   ```env
+   VITE_SUPABASE_URL=https://your-project.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-public-publishable-or-anon-key
+   ```
+
+4. Untuk GitHub Pages, buat repository Actions secrets bernama `SUPABASE_URL` dan `SUPABASE_ANON_KEY`. Workflow Pages meneruskannya saat build. Tanpa secrets itu, login pada situs ter-deploy tetap nonaktif.
+
+Profil memiliki pilihan avatar bawaan atau foto JPG/PNG/WebP maksimal 3 MB. Foto disimpan pada bucket privat dengan policy per-user; tabel profil dan objek foto dilindungi RLS. Gunakan hanya public/publishable key di frontend dan biarkan migrasi memasang policy sebelum mengaktifkan proyek.
+
 ```bash
 npm run lint     # ESLint
 npm test         # 20 unit test — kalender, agenda, ICS, backup & path PWA
@@ -74,7 +92,7 @@ npm run build    # Vite build + precache PWA → dist/
 npm run preview  # preview build http://localhost:4173
 ```
 
-Browser test (24 test — termasuk daftar dan pencarian agenda, backup agenda, mode subpath GitHub Pages & offline sungguhan, 6 breakpoint responsif). `npm run test:e2e` otomatis melakukan build terlebih dahulu:
+Browser test (25 test — termasuk status konfigurasi akun, daftar dan pencarian agenda, backup, mode subpath GitHub Pages & offline sungguhan, 6 breakpoint responsif). `npm run test:e2e` otomatis melakukan build terlebih dahulu:
 
 ```bash
 npx playwright install --with-deps chromium
@@ -105,7 +123,7 @@ src/calendar.js         tanggal, hari libur, progres tahun, ekspor ICS
 src/style.css           tema, layout responsif, motion graphics & snake loader
 public/                 ikon, manifest, service worker
 scripts/precache.mjs    precache aset hash untuk dist/sw.js
-tests/                  20 unit + 24 browser (Playwright)
+tests/                  20 unit + 25 browser (Playwright)
 .github/assets/header.svg  header animasi README (sinkron dengan loader website)
 .github/workflows/ci.yml   CI: unit + build + browser
 ```
@@ -122,7 +140,7 @@ tests/                  20 unit + 24 browser (Playwright)
 ## ✅ Pengujian
 
 - **Unit:** tanggal lokal (non-UTC), layout Oktober 2026, Februari kabisat, urutan dan filter agenda mendatang, 17 libur 2026 & 18 libur 2027 vs 5 libur tetap, validasi tanggal/waktu mustahil, progres tahun, backup JSON versioned + validasi impor/duplikat, ICS escaping, DTEND & folding, regresi path PWA sadar-base
-- **Browser:** navigasi & clock tanpa error, panah keyboard + roving tabindex, batas 1900/2100, tema persist + ESC + mode Sistem, zona waktu & format 12 jam, daftar agenda kronologis + pencarian judul/catatan + navigasi tanggal, empty state agenda, agenda XSS-safe + persist + ekspor ICS, ekspor backup JSON, pemulihan gabung dengan deduplikasi, ganti agenda, penolakan file rusak, modal libur 2026/2027/ parsial, notifikasi sungguhan (tanpa injeksi hasil), responsif 320/375/390/768/1024/1440, offline sungguhan, dan mode subpath `/axxcalender/` (scope SW + precache)
+- **Browser:** navigasi & clock tanpa error, dialog akun tanpa backend opsional, panah keyboard + roving tabindex, batas 1900/2100, tema persist + ESC + mode Sistem, zona waktu & format 12 jam, daftar agenda kronologis + pencarian judul/catatan + navigasi tanggal, empty state agenda, agenda XSS-safe + persist + ekspor ICS, ekspor backup JSON, pemulihan gabung dengan deduplikasi, ganti agenda, penolakan file rusak, modal libur 2026/2027/ parsial, notifikasi sungguhan (tanpa injeksi hasil), responsif 320/375/390/768/1024/1440, offline sungguhan, dan mode subpath `/axxcalender/` (scope SW + precache)
 
 ## 📦 Deploy
 

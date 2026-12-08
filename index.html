@@ -97,8 +97,20 @@
           >
         </nav>
         <div class="header-actions">
-          <span class="live-status"><span></span>Hari ini, lebih teratur</span
-          ><button
+          <span class="live-status"><span></span>Hari ini, lebih teratur</span>
+          <button
+            class="account-button"
+            id="account-open"
+            type="button"
+            aria-label="Masuk ke akun axxcalender"
+            aria-haspopup="dialog"
+            aria-controls="account-dialog"
+            aria-expanded="false"
+          >
+            <span class="account-avatar" id="account-avatar" aria-hidden="true">✳</span>
+            <span id="account-label">Masuk</span>
+          </button>
+          <button
             class="icon-button"
             id="settings-open"
             aria-label="Buka pengaturan"
@@ -336,7 +348,8 @@
             <i data-lucide="smartphone"></i>Pasang axxcalender
           </button>
           <p class="setting-note" id="install-note">
-            Agenda dan preferensi disimpan hanya di browser ini. Tidak perlu akun.
+            Agenda dan preferensi kalender tetap tersimpan di browser. Login hanya untuk
+            profil/avatar online.
           </p>
           <button id="backup-export" class="secondary-button">
             <i data-lucide="download"></i>Cadangkan agenda (.json)
@@ -363,6 +376,112 @@
       </div>
       <div class="drawer-footer">Waktumu. Ritmemu. axxcalender.</div>
     </aside>
+    <dialog id="account-dialog" aria-labelledby="account-dialog-title">
+      <div class="dialog-header">
+        <div>
+          <div class="eyebrow">AKUN & PROFIL</div>
+          <h2 id="account-dialog-title">Akun axxcalender</h2>
+        </div>
+        <button type="button" class="icon-button" data-close-dialog aria-label="Tutup akun">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="account-config-required" class="account-config-required" hidden>
+        <div class="account-lock-icon" aria-hidden="true">✳</div>
+        <h3>Login belum dikonfigurasi</h3>
+        <p>
+          Hubungkan proyek Supabase dan jalankan migrasi database sesuai panduan di README untuk
+          mengaktifkan akun online.
+        </p>
+      </div>
+      <section id="account-auth-view" class="account-view" hidden>
+        <p class="account-intro">
+          Masuk untuk menyimpan profil dan avatar di akunmu. Agenda kalender tetap tersimpan lokal
+          di perangkat ini.
+        </p>
+        <div
+          id="account-mode-switch"
+          class="account-mode-switch"
+          role="group"
+          aria-label="Pilih masuk atau daftar"
+        >
+          <button type="button" data-auth-mode="signin" aria-pressed="true">Masuk</button>
+          <button type="button" data-auth-mode="signup" aria-pressed="false">Buat akun</button>
+        </div>
+        <form id="account-auth-form">
+          <label for="account-email">Email</label>
+          <input id="account-email" type="email" autocomplete="email" maxlength="254" required />
+          <div id="account-name-row" hidden>
+            <label for="account-name">Nama tampilan</label>
+            <input id="account-name" type="text" maxlength="40" autocomplete="name" />
+          </div>
+          <label id="account-password-label" for="account-password">Kata sandi</label>
+          <input
+            id="account-password"
+            type="password"
+            autocomplete="current-password"
+            minlength="8"
+            required
+          />
+          <button id="account-submit" class="primary-button" type="submit">Masuk</button>
+          <button id="account-reset-password" class="text-button account-reset" type="button">
+            Lupa kata sandi?
+          </button>
+        </form>
+      </section>
+      <section id="account-profile-view" class="account-view" hidden>
+        <div class="profile-identity">
+          <div
+            id="profile-avatar-preview"
+            class="account-avatar account-avatar-large"
+            aria-hidden="true"
+          >
+            🌿
+          </div>
+          <div>
+            <strong id="profile-email"></strong>
+            <p>Profil pribadi · tersimpan online</p>
+          </div>
+        </div>
+        <form id="profile-form">
+          <label for="profile-display-name">Nama tampilan</label>
+          <input id="profile-display-name" maxlength="40" autocomplete="name" required />
+          <fieldset class="avatar-fieldset">
+            <legend>Pilih avatar</legend>
+            <div class="avatar-choices">
+              <button type="button" data-avatar-preset="leaf" aria-label="Avatar daun">🌿</button>
+              <button type="button" data-avatar-preset="sun" aria-label="Avatar matahari">
+                ☀️
+              </button>
+              <button type="button" data-avatar-preset="moon" aria-label="Avatar bulan">🌙</button>
+              <button type="button" data-avatar-preset="flower" aria-label="Avatar bunga">
+                🌼
+              </button>
+              <button type="button" data-avatar-preset="coffee" aria-label="Avatar kopi">☕</button>
+            </div>
+          </fieldset>
+          <button id="profile-photo-open" class="avatar-upload-label" type="button">
+            Pilih foto sendiri
+          </button>
+          <input
+            id="profile-photo-input"
+            class="visually-hidden"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            tabindex="-1"
+            aria-hidden="true"
+          />
+          <p class="setting-note">
+            JPG, PNG, atau WebP · maksimal 3 MB. Foto disimpan di bucket privat akunmu.
+          </p>
+          <button id="profile-save" class="primary-button" type="submit">Simpan profil</button>
+        </form>
+        <button id="account-signout" class="secondary-button" type="button">
+          Keluar dari akun
+        </button>
+      </section>
+      <p id="account-status" class="account-status" role="status" aria-live="polite"></p>
+    </dialog>
     <dialog id="backup-dialog" aria-labelledby="backup-dialog-title">
       <div class="dialog-header">
         <div>
