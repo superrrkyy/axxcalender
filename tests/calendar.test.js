@@ -14,6 +14,7 @@ import {
   AGENDA_BACKUP_FORMAT,
   createAgendaBackup,
   parseAgendaBackup,
+  upcomingEventsForDate,
 } from '../src/calendar.js';
 
 test('date keys parse in local time without UTC day shifts', () => {
@@ -31,6 +32,24 @@ test('calendar is six weeks, Monday first, with correct October layout', () => {
 test('calendar handles leap February and year boundaries', () => {
   assert.ok(monthDays(2028, 1).some((d) => dateKey(d) === '2028-02-29'));
   assert.ok(monthDays(2026, 11).some((d) => d.getFullYear() === 2027));
+});
+test('upcoming agenda excludes past items and sorts future events chronologically', () => {
+  const events = [
+    { id: 'tomorrow', date: '2026-10-14', time: '08:00' },
+    { id: 'past-day', date: '2026-10-12', time: '12:00' },
+    { id: 'later-today', date: '2026-10-13', time: '10:00' },
+    { id: 'all-day', date: '2026-10-13', time: '' },
+    { id: 'past-time', date: '2026-10-13', time: '09:59' },
+  ];
+  const upcoming = upcomingEventsForDate(events, '2026-10-13', '10:00');
+  assert.deepEqual(
+    upcoming.map((event) => event.id),
+    ['all-day', 'later-today', 'tomorrow'],
+  );
+  assert.deepEqual(
+    events.map((event) => event.id),
+    ['tomorrow', 'past-day', 'later-today', 'all-day', 'past-time'],
+  );
 });
 test('2026 contains 17 official national holidays including Eid and Christmas', () => {
   const days = holidaysForYear(2026);

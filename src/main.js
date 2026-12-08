@@ -46,6 +46,7 @@ import {
   makeICS,
   createAgendaBackup,
   parseAgendaBackup,
+  upcomingEventsForDate,
 } from './calendar.js';
 
 const BASE_URL = import.meta.env.BASE_URL;
@@ -196,6 +197,7 @@ const initialToday = zonedToday(now);
 let activeMonth = new Date(initialToday.getFullYear(), initialToday.getMonth(), 1, 12);
 let selectedDate = dateKey(initialToday);
 let currentDay = dateKey(initialToday);
+let lastUpcomingMinuteStamp = '';
 let holidayYear = activeMonth.getFullYear();
 let toastTimer;
 let pendingInstall = null;
@@ -276,6 +278,7 @@ function renderCalendar() {
   $('#previous-month').disabled = year <= 1900 && month === 0;
   $('#next-month').disabled = year >= 2100 && month === 11;
   renderSelected();
+  renderUpcomingAgenda();
 }
 function selectDate(key) {
   selectedDate = key;
@@ -310,6 +313,73 @@ function renderSelected() {
     html = `<div class="empty-agenda"><span class="empty-icon">${icon('coffee')}</span><div><h3>Ruang untuk hal baru.</h3><p>Belum ada agenda. Mungkin ini<br>waktunya sedikit jeda?</p></div></div>`;
   $('#selected-content').innerHTML = html;
   refreshIcons();
+}
+const agendaTimeFormatterCache = new Map();
+function currentAgendaTime() {
+  const timeZone = settings.timezone === 'local' ? undefined : settings.timezone;
+  const cacheKey = timeZone || 'local';
+  if (!agendaTimeFormatterCache.has(cacheKey)) {
+    agendaTimeFormatterCache.set(
+      cacheKey,
+      new Intl.DateTimeFormat('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+        timeZone,
+      }),
+    );
+  }
+  const values = Object.fromEntries(
+    agendaTimeFormatterCache
+      .get(cacheKey)
+      .formatToParts(now)
+      .map((part) => [part.type, part.value]),
+  );
+  return `${values.hour}:${values.minute}`;
+}
+function normalizeSearchText(text) {
+  return text
+    .toLocaleLowerCase('id-ID')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '');
+}
+function renderUpcomingAgenda() {
+  const todayKey = dateKey(zonedToday(now));
+  const currentTime = currentAgendaTime();
+  lastUpcomingMinuteStamp = `${todayKey}T${currentTime}`;
+  const upcoming = upcomingEventsForDate(events, todayKey, currentTime);
+  const query = $('#agenda-search').value.trim();
+  const normalizedQuery = normalizeSearchText(query);
+  const filtered = normalizedQuery
+    ? upcoming.filter((event) =>
+        normalizeSearchText(`${event.title} ${event.note || ''}`).includes(normalizedQuery),
+      )
+    : upcoming;
+  $('#upcoming-count').textContent = normalizedQuery
+    ? `${filtered.length} dari ${upcoming.length} agenda`
+    : `${upcoming.length} agenda mendatang`;
+
+  if (!filtered.length) {
+    $('#upcoming-list').innerHTML = `<li class="upcoming-empty">${
+      upcoming.length
+        ? `Tidak ada agenda yang cocok dengan “${escapeHTML(query)}”.`
+        : 'Belum ada agenda mendatang. Tambahkan rencana, lalu agenda itu muncul di sini.'
+    }</li>`;
+    return;
+  }
+
+  $('#upcoming-list').innerHTML = filtered
+    .map((event) => {
+      const date = parseDate(event.date);
+      const dateLabel =
+        event.date === todayKey
+          ? 'Hari ini'
+          : date.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
+      const timeLabel = event.time || 'Sepanjang hari';
+      const accessibleLabel = `${event.title}, ${fullDate(date)}, ${timeLabel}`;
+      return `<li><button type="button" class="upcoming-item" data-upcoming-date="${escapeHTML(event.date)}" aria-label="${escapeHTML(accessibleLabel)}"><span class="upcoming-when"><time datetime="${escapeHTML(event.date)}"><strong>${escapeHTML(dateLabel)}</strong></time><span>${escapeHTML(timeLabel)}</span></span><span class="upcoming-copy"><strong>${escapeHTML(event.title)}</strong><small>${escapeHTML(event.note || 'Lihat agenda di kalender')}</small></span><span class="upcoming-arrow" aria-hidden="true">↗</span></button></li>`;
+    })
+    .join('');
 }
 function navigateMonth(delta) {
   const next = new Date(activeMonth.getFullYear(), activeMonth.getMonth() + delta, 1, 12);
@@ -350,6 +420,8 @@ function updateClock() {
     renderCalendar();
     updateToday();
   }
+  const minuteStamp = `${todayKey}T${currentAgendaTime()}`;
+  if (minuteStamp !== lastUpcomingMinuteStamp) renderUpcomingAgenda();
 }
 function updateToday() {
   const today = zonedToday(now);
@@ -595,6 +667,20 @@ $('#timezone-select').addEventListener('change', (event) => {
   updateClock();
   renderCalendar();
   updateToday();
+});
+$('#agenda-search').addEventListener('input', renderUpcomingAgenda);
+$('#upcoming-list').addEventListener('click', (event) => {
+  const item = event.target.closest('[data-upcoming-date]');
+  if (!item) return;
+  selectDate(item.dataset.upcomingDate);
+  $('#calendar').scrollIntoView({
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    block: 'start',
+  });
+});
+$('#upcoming-add').addEventListener('click', () => {
+  if (selectedDate < dateKey(zonedToday())) selectDate(dateKey(zonedToday()));
+  openAgenda();
 });
 $('#test-notification').addEventListener('click', testNotification);
 $('#add-agenda').addEventListener('click', openAgenda);

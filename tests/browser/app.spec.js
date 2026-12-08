@@ -102,6 +102,54 @@ test('timezone selection and 12-hour format update the live clock and persist', 
   await expect(page.locator('#clock-format-button')).toHaveText(/AM|PM/);
 });
 
+test('upcoming agenda is chronological, searchable, and opens the selected calendar date', async ({
+  page,
+}) => {
+  await seedAgenda(page, [
+    { id: 'later', title: 'Kontrol rutin', date: '2040-06-16', time: '08:30', note: 'Dokter gigi' },
+    {
+      id: 'afternoon',
+      title: 'Rapat koordinasi',
+      date: '2040-06-15',
+      time: '13:00',
+      note: 'Tim desain',
+    },
+    { id: 'morning', title: 'Jalan pagi', date: '2040-06-15', time: '07:00', note: '' },
+  ]);
+  await openApp(page);
+  const items = page.locator('.upcoming-item');
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0)).toContainText('Jalan pagi');
+  await expect(items.nth(1)).toContainText('Rapat koordinasi');
+  await expect(items.nth(2)).toContainText('Kontrol rutin');
+  await expect(page.locator('#upcoming-count')).toHaveText('3 agenda mendatang');
+
+  await page.locator('#agenda-search').fill('dokter gigi');
+  await expect(items).toHaveCount(1);
+  await expect(items.first()).toContainText('Kontrol rutin');
+  await expect(page.locator('#upcoming-count')).toHaveText('1 dari 3 agenda');
+  await page.locator('#agenda-search').fill('tidak ada hasil');
+  await expect(page.locator('.upcoming-empty')).toContainText('Tidak ada agenda yang cocok');
+  await page.locator('#agenda-search').fill('');
+  await page.getByRole('button', { name: /Rapat koordinasi/ }).click();
+  await expect(page.locator('.day.selected')).toHaveAttribute('data-date', '2040-06-15');
+});
+
+test('upcoming agenda empty state can open the add-event form', async ({ page }) => {
+  await seedAgenda(page, [
+    { id: 'past-event', title: 'Agenda lama', date: '2020-01-01', time: '', note: '' },
+  ]);
+  await openApp(page);
+  await expect(page.locator('#upcoming-count')).toHaveText('0 agenda mendatang');
+  await expect(page.locator('.upcoming-empty')).toContainText('Belum ada agenda mendatang');
+  await page.getByRole('button', { name: 'Tambah agenda mendatang' }).click();
+  await expect(page.locator('#agenda-dialog')).toBeVisible();
+  await page.locator('#agenda-title').fill('Rencana dari daftar');
+  await page.getByRole('button', { name: 'Simpan agenda' }).click();
+  await expect(page.locator('.upcoming-item')).toContainText('Rencana dari daftar');
+  await expect(page.locator('#upcoming-count')).toHaveText('1 agenda mendatang');
+});
+
 test('agenda can be exported as a versioned JSON backup', async ({ page }) => {
   await seedAgenda(page, [
     {
@@ -219,7 +267,7 @@ test('agenda is saved locally, user content is escaped, export and deletion work
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Tambah agenda' }).click();
+  await page.getByRole('button', { name: 'Tambah agenda', exact: true }).click();
   await page.locator('#agenda-title').fill('Waktu untuk diri sendiri');
   await page.locator('#agenda-note').fill('<script>window.injected = true</script>');
   await page.getByRole('button', { name: 'Simpan agenda' }).click();

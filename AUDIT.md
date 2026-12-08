@@ -4,7 +4,7 @@
 
 ## Ringkasan
 
-Aplikasi kalender statis dengan fitur kalender, agenda lokal, ekspor ICS, cadangan/pemulihan JSON, tema, dan PWA. Build untuk root dan GitHub Pages subpath berhasil. Perbaikan audit terbaru telah memperbarui dependensi rentan, membatasi pembersihan cache service worker, dan mengonfigurasi metadata sesuai target hosting.
+Aplikasi kalender statis dengan fitur kalender, agenda lokal, daftar agenda mendatang dan pencarian, ekspor ICS, cadangan/pemulihan JSON, tema, dan PWA. Build untuk root dan GitHub Pages subpath berhasil. Perbaikan audit terbaru telah memperbarui dependensi rentan, membatasi pembersihan cache service worker, dan mengonfigurasi metadata sesuai target hosting.
 
 ### Status pemeriksaan
 
@@ -13,10 +13,10 @@ Aplikasi kalender statis dengan fitur kalender, agenda lokal, ekspor ICS, cadang
 | `npm audit` setelah pembaruan lockfile | 0 kerentanan                                                                              |
 | ESLint                                 | Lulus                                                                                     |
 | Prettier check                         | Lulus                                                                                     |
-| Unit test                              | 19/19 lulus                                                                               |
+| Unit test                              | 20/20 lulus                                                                               |
 | Build root (`npm run build`)           | Lulus                                                                                     |
 | Build Pages (`npm run build:pages`)    | Lulus                                                                                     |
-| Browser tests (`npm run test:e2e`)     | 22 test terdaftar; belum dapat dijalankan lokal karena executable Chromium tidak tersedia |
+| Browser tests (`npm run test:e2e`)     | 24 test terdaftar; belum dapat dijalankan lokal karena executable Chromium tidak tersedia |
 
 ## Perbaikan yang dilakukan
 
@@ -25,6 +25,7 @@ Aplikasi kalender statis dengan fitur kalender, agenda lokal, ekspor ICS, cadang
 3. **Regresi cache ditambahkan.** Unit test memastikan filter cache tersebut tetap ada.
 4. **Metadata deployment dibuat konfigurabel.** Build GitHub Pages menghasilkan canonical dan social image ke alamat Pages. Hosting lain dapat mengatur `VITE_SITE_URL`; jika kosong, URL canonical/social dihilangkan alih-alih menunjuk ke host yang salah.
 5. **Cadangan dan pemulihan agenda ditambahkan.** Cadangan JSON berversi dapat digabung (ID yang sama dilewati) atau mengganti agenda lokal. File dibatasi 5 MB, dan format/versi/tanggal/waktu/jumlah agenda divalidasi sebelum diproses.
+6. **Daftar agenda mendatang dan pencarian ditambahkan.** Agenda diurutkan berdasarkan tanggal/waktu, agenda lampau dikecualikan, pencarian mencakup judul dan catatan, dan memilih item membuka tanggalnya di kalender.
 
 ## Hal yang masih perlu dipertimbangkan
 
@@ -44,6 +45,6 @@ Data libur lengkap tersedia untuk 2026 dan 2027. Tahun lain sengaja menampilkan 
 
 - Build root dan build subpath GitHub Pages lulus.
 - Jalur manifest/service worker diuji agar tetap relatif terhadap scope PWA.
-- Kalender memiliki unit test untuk tanggal lokal, tahun kabisat, batas tanggal, hari libur, ekspor ICS, dan format cadangan JSON.
+- Kalender memiliki unit test untuk tanggal lokal, tahun kabisat, batas tanggal, hari libur, urutan agenda mendatang, ekspor ICS, dan format cadangan JSON.
 - Agenda lokal dan cadangan impor melakukan validasi data; konten pengguna di-escape sebelum dirender.
 - CI mencakup lint, format, unit test, build/e2e melalui konfigurasi Playwright.

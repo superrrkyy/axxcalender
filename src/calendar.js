@@ -80,6 +80,17 @@ export function monthDays(year, month) {
   const offset = (first.getDay() + 6) % 7;
   return Array.from({ length: 42 }, (_, i) => new Date(year, month, i - offset + 1, 12));
 }
+export function upcomingEventsForDate(events, todayKey, currentTime) {
+  return events
+    .filter(
+      (event) =>
+        event.date > todayKey ||
+        (event.date === todayKey && (!event.time || event.time >= currentTime)),
+    )
+    .sort((a, b) =>
+      `${a.date}T${a.time || '00:00'}`.localeCompare(`${b.date}T${b.time || '00:00'}`),
+    );
+}
 export function yearProgress(date) {
   const start = new Date(date.getFullYear(), 0, 1);
   const end = new Date(date.getFullYear() + 1, 0, 1);
