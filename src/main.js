@@ -44,6 +44,8 @@ import {
   isValidTime,
   yearProgress,
   makeICS,
+  createAgendaBackup,
+  parseAgendaBackup,
 } from './calendar.js';
 
 const BASE_URL = import.meta.env.BASE_URL;
@@ -680,6 +682,80 @@ document.querySelectorAll('dialog').forEach((dialog) =>
     }
   }),
 );
+let pendingBackupEvents = null;
+$('#backup-export').addEventListener('click', () => {
+  const backup = createAgendaBackup(events);
+  const blob = new Blob([JSON.stringify(backup, null, 2)], {
+    type: 'application/json;charset=utf-8',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `axxcalender-backup-${dateKey(new Date())}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`Cadangan JSON dibuat · ${events.length} agenda.`);
+});
+$('#backup-import-trigger').addEventListener('click', () => $('#backup-file').click());
+$('#backup-file').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    toast('Ukuran file cadangan maksimal 5 MB.');
+    return;
+  }
+  try {
+    pendingBackupEvents = parseAgendaBackup(await file.text());
+    $('#backup-summary').textContent =
+      `File berisi ${pendingBackupEvents.length} agenda. Saat ini ada ${events.length} agenda di perangkat ini.`;
+    $('#backup-dialog').showModal();
+  } catch (error) {
+    pendingBackupEvents = null;
+    toast(error instanceof Error ? error.message : 'File cadangan tidak dapat dibaca.');
+  }
+});
+function applyAgendaBackup(mode) {
+  if (!pendingBackupEvents) return;
+  let nextEvents;
+  let importedCount;
+  let skippedCount = 0;
+  if (mode === 'replace') {
+    nextEvents = pendingBackupEvents;
+    importedCount = nextEvents.length;
+  } else {
+    const knownIds = new Set(events.map((item) => item.id));
+    const imported = pendingBackupEvents.filter((item) => {
+      if (knownIds.has(item.id)) {
+        skippedCount++;
+        return false;
+      }
+      knownIds.add(item.id);
+      return true;
+    });
+    importedCount = imported.length;
+    nextEvents = [...events, ...imported];
+  }
+  if (!saveEvents(nextEvents)) {
+    toast('Penyimpanan browser penuh atau diblokir. Agenda belum dipulihkan.');
+    return;
+  }
+  events = nextEvents;
+  pendingBackupEvents = null;
+  $('#backup-dialog').close();
+  renderCalendar();
+  if (mode === 'replace') {
+    toast(`Agenda diganti dengan ${importedCount} agenda.`);
+  } else {
+    const skippedMessage = skippedCount ? ` · ${skippedCount} duplikat dilewati` : '';
+    toast(`${importedCount} agenda ditambahkan${skippedMessage}.`);
+  }
+}
+$('#backup-merge').addEventListener('click', () => applyAgendaBackup('merge'));
+$('#backup-replace').addEventListener('click', () => applyAgendaBackup('replace'));
+$('#backup-dialog').addEventListener('close', () => {
+  pendingBackupEvents = null;
+});
 $('#export-agenda').addEventListener('click', () => {
   if (!events.length) {
     toast('Tambahkan agenda sebelum mengekspor.');

@@ -5,6 +5,12 @@ async function openApp(page) {
   await expect(page.locator('#loader')).toHaveClass('loaded');
 }
 
+async function seedAgenda(page, events) {
+  await page.addInitScript((agenda) => {
+    localStorage.setItem('axx-agenda', JSON.stringify({ version: 1, events: agenda }));
+  }, events);
+}
+
 test('calendar, real-time clock, and month navigation work without runtime errors', async ({
   page,
 }) => {
@@ -94,6 +100,119 @@ test('timezone selection and 12-hour format update the live clock and persist', 
   await page.reload();
   await expect(page.locator('#clock-zone')).toHaveText('WIT · Jayapura');
   await expect(page.locator('#clock-format-button')).toHaveText(/AM|PM/);
+});
+
+test('agenda can be exported as a versioned JSON backup', async ({ page }) => {
+  await seedAgenda(page, [
+    {
+      id: 'backup-event',
+      title: 'Acara cadangan',
+      date: '2040-06-15',
+      time: '09:30',
+      note: 'Catatan aman',
+    },
+  ]);
+  await openApp(page);
+  await page.getByRole('button', { name: 'Buka pengaturan' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Cadangkan agenda (.json)' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^axxcalender-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  const stream = await download.createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const backup = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  expect(backup).toMatchObject({ format: 'axxcalender-agenda-backup', version: 1 });
+  expect(backup.events).toEqual([
+    {
+      id: 'backup-event',
+      title: 'Acara cadangan',
+      date: '2040-06-15',
+      time: '09:30',
+      note: 'Catatan aman',
+    },
+  ]);
+});
+
+test('agenda restore can merge a backup and skip duplicate event IDs', async ({ page }) => {
+  await seedAgenda(page, [
+    { id: 'already-here', title: 'Agenda lokal', date: '2040-06-15', time: '', note: '' },
+  ]);
+  await openApp(page);
+  await page.getByRole('button', { name: 'Buka pengaturan' }).click();
+  await page.getByRole('button', { name: 'Pulihkan dari cadangan (.json)' }).click();
+  await page.locator('#backup-file').setInputFiles({
+    name: 'cadangan.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: 'axxcalender-agenda-backup',
+        version: 1,
+        events: [
+          { id: 'already-here', title: 'Versi duplikat', date: '2040-06-15', time: '', note: '' },
+          {
+            id: 'from-backup',
+            title: 'Agenda pulih',
+            date: '2040-06-16',
+            time: '10:15',
+            note: 'Catatan',
+          },
+        ],
+      }),
+    ),
+  });
+  await expect(page.locator('#backup-dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Gabungkan agenda' }).click();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('axx-agenda')));
+  expect(stored.events).toHaveLength(2);
+  expect(stored.events.map((event) => event.title)).toEqual(['Agenda lokal', 'Agenda pulih']);
+  await expect(page.locator('#toast')).toContainText('1 duplikat dilewati');
+});
+
+test('agenda restore can replace all local events with the selected backup', async ({ page }) => {
+  await seedAgenda(page, [
+    { id: 'old-event', title: 'Agenda lama', date: '2040-06-15', time: '', note: '' },
+  ]);
+  await openApp(page);
+  await page.getByRole('button', { name: 'Buka pengaturan' }).click();
+  await page.getByRole('button', { name: 'Pulihkan dari cadangan (.json)' }).click();
+  await page.locator('#backup-file').setInputFiles({
+    name: 'cadangan.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: 'axxcalender-agenda-backup',
+        version: 1,
+        events: [
+          { id: 'new-event', title: 'Agenda pengganti', date: '2040-06-20', time: '', note: '' },
+        ],
+      }),
+    ),
+  });
+  await expect(page.locator('#backup-dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Ganti agenda saat ini' }).click();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('axx-agenda')));
+  expect(stored.events).toHaveLength(1);
+  expect(stored.events[0].title).toBe('Agenda pengganti');
+});
+
+test('invalid agenda backup is rejected without changing stored data', async ({ page }) => {
+  const originalEvents = [
+    { id: 'safe-event', title: 'Agenda tetap', date: '2040-06-15', time: '', note: '' },
+  ];
+  await seedAgenda(page, originalEvents);
+  await openApp(page);
+  await page.getByRole('button', { name: 'Buka pengaturan' }).click();
+  await page.getByRole('button', { name: 'Pulihkan dari cadangan (.json)' }).click();
+  await page.locator('#backup-file').setInputFiles({
+    name: 'rusak.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{tidak valid'),
+  });
+  await expect(page.locator('#toast')).toContainText('File bukan JSON yang valid');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('axx-agenda')));
+  expect(stored.events).toEqual(originalEvents);
+  await expect(page.locator('#backup-dialog')).toBeHidden();
 });
 
 test('agenda is saved locally, user content is escaped, export and deletion work', async ({

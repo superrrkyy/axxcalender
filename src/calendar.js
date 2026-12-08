@@ -88,6 +88,68 @@ export function yearProgress(date) {
     remaining: Math.ceil((end - date) / 86400000),
   };
 }
+
+export const AGENDA_BACKUP_FORMAT = 'axxcalender-agenda-backup';
+export const AGENDA_BACKUP_VERSION = 1;
+export function createAgendaBackup(events, exportedAt = new Date()) {
+  if (!Array.isArray(events)) throw new TypeError('Agenda harus berupa daftar.');
+  return {
+    format: AGENDA_BACKUP_FORMAT,
+    version: AGENDA_BACKUP_VERSION,
+    exportedAt: exportedAt.toISOString(),
+    events: events.map(({ id, title, date, time = '', note = '' }) => ({
+      id,
+      title,
+      date,
+      time,
+      note,
+    })),
+  };
+}
+export function parseAgendaBackup(input) {
+  let backup;
+  try {
+    backup = typeof input === 'string' ? JSON.parse(input) : input;
+  } catch {
+    throw new Error('File bukan JSON yang valid.');
+  }
+  if (!backup || typeof backup !== 'object' || Array.isArray(backup))
+    throw new Error('Format file cadangan tidak dikenali.');
+  if (backup.format !== AGENDA_BACKUP_FORMAT)
+    throw new Error('File ini bukan cadangan agenda axxcalender.');
+  if (backup.version !== AGENDA_BACKUP_VERSION)
+    throw new Error('Versi file cadangan belum didukung.');
+  if (!Array.isArray(backup.events)) throw new Error('Daftar agenda di file tidak valid.');
+  if (backup.events.length > 10000) throw new Error('File memuat terlalu banyak agenda.');
+
+  const ids = new Set();
+  return backup.events.map((event, index) => {
+    const time = event?.time === undefined ? '' : event.time;
+    const note = event?.note === undefined ? '' : event.note;
+    const year = typeof event?.date === 'string' ? Number(event.date.slice(0, 4)) : NaN;
+    if (
+      !event ||
+      typeof event.id !== 'string' ||
+      !event.id.trim() ||
+      event.id.length > 256 ||
+      typeof event.title !== 'string' ||
+      !event.title.trim() ||
+      event.title.length > 80 ||
+      !isValidDateKey(event.date) ||
+      year < 1900 ||
+      year > 2100 ||
+      typeof time !== 'string' ||
+      (time !== '' && !isValidTime(time)) ||
+      typeof note !== 'string' ||
+      note.length > 300
+    ) {
+      throw new Error(`Agenda nomor ${index + 1} berisi data yang tidak valid.`);
+    }
+    if (ids.has(event.id)) throw new Error(`ID agenda ganda pada nomor ${index + 1}.`);
+    ids.add(event.id);
+    return { id: event.id, title: event.title.trim(), date: event.date, time, note: note.trim() };
+  });
+}
 export function makeICS(events) {
   const escape = (text) =>
     String(text || '')
